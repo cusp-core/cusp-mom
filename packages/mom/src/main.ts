@@ -119,6 +119,9 @@ function createSlackContext(event: SlackEvent, slack: SlackBot, state: ChannelSt
 	const workingIndicator = " ...";
 	let updatePromise = Promise.resolve();
 
+	// Reply in the user's thread if they messaged in one, otherwise start a thread on their message
+	const replyThreadTs = event.threadTs || event.ts;
+
 	const user = slack.getUser(event.user);
 
 	// Extract event filename for status message
@@ -157,7 +160,7 @@ function createSlackContext(event: SlackEvent, slack: SlackBot, state: ChannelSt
 					if (messageTs) {
 						await slack.updateMessage(event.channel, messageTs, displayText);
 					} else {
-						messageTs = await slack.postMessage(event.channel, displayText);
+						messageTs = await slack.postInThread(event.channel, replyThreadTs, displayText);
 					}
 
 					if (shouldLog && messageTs) {
@@ -187,7 +190,7 @@ function createSlackContext(event: SlackEvent, slack: SlackBot, state: ChannelSt
 					if (messageTs) {
 						await slack.updateMessage(event.channel, messageTs, displayText);
 					} else {
-						messageTs = await slack.postMessage(event.channel, displayText);
+						messageTs = await slack.postInThread(event.channel, replyThreadTs, displayText);
 					}
 				} catch (err) {
 					log.logWarning("Slack replaceMessage error", err instanceof Error ? err.message : String(err));
@@ -223,7 +226,11 @@ function createSlackContext(event: SlackEvent, slack: SlackBot, state: ChannelSt
 					try {
 						if (!messageTs) {
 							accumulatedText = eventFilename ? `_Starting event: ${eventFilename}_` : "_Thinking_";
-							messageTs = await slack.postMessage(event.channel, accumulatedText + workingIndicator);
+							messageTs = await slack.postInThread(
+								event.channel,
+								replyThreadTs,
+								accumulatedText + workingIndicator,
+							);
 						}
 					} catch (err) {
 						log.logWarning("Slack setTyping error", err instanceof Error ? err.message : String(err));
